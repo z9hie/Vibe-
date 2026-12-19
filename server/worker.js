@@ -1,4 +1,5 @@
 const JAMENDO_URL = 'https://api.jamendo.com/v3.0/tracks/';
+const CACHE_VERSION = '2';
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 90;
 const buckets = new Map();
@@ -80,9 +81,12 @@ export default {
       return json({ error: 'Jamendo is not configured on the server' }, 503);
     }
 
+    const cacheUrl = new URL(url);
+    cacheUrl.searchParams.set('_cache', CACHE_VERSION);
+    const cacheKey = new Request(cacheUrl.toString(), request);
     const cache = globalThis.caches?.default;
     if (cache) {
-      const cached = await cache.match(request);
+      const cached = await cache.match(cacheKey);
       if (cached) return responseWithCors(cached);
     }
 
@@ -121,8 +125,23 @@ export default {
       return json({ error: data?.headers?.error_message || 'Jamendo API error' }, 502);
     }
 
+    if (data.headers.next) {
+      const nextParams = new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset + limit),
+      });
+      if (query) nextParams.set('query', query);
+      if (tag) nextParams.set('tag', tag);
+      data.headers.next = `${url.origin}/v1/tracks?${nextParams.toString()}`;
+    }
+
+    const body = JSON.stringify(data);
+    if (body.includes(env.JAMENDO_CLIENT_ID)) {
+      return json({ error: 'Unsafe upstream response' }, 502);
+    }
+
     const response = json(data, 200, { 'Cache-Control': 'public, max-age=300' });
-    if (cache && ctx?.waitUntil) ctx.waitUntil(cache.put(request, response.clone()));
+    if (cache && ctx?.waitUntil) ctx.waitUntil(cache.put(cacheKey, response.clone()));
     return response;
   },
 };

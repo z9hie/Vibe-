@@ -50,6 +50,33 @@ describe('Jamendo proxy worker', () => {
     expect(upstream.searchParams.get('limit')).toBe('10');
   });
 
+  it('removes the private key from pagination links and responses', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        headers: {
+          status: 'success',
+          code: 0,
+          next: 'https://api.jamendo.com/v3.0/tracks?client_id=server-secret&offset=10',
+        },
+        results: [],
+      }),
+    });
+
+    const response = await worker.fetch(
+      new Request('https://proxy.test/v1/tracks?query=lofi&tag=electronic&limit=10'),
+      env(),
+      ctx(),
+    );
+    const body = await response.text();
+    const data = JSON.parse(body);
+
+    expect(response.status).toBe(200);
+    expect(body).not.toContain('server-secret');
+    expect(data.headers.next).toBe('https://proxy.test/v1/tracks?limit=10&offset=10&query=lofi&tag=electronic');
+  });
+
   it('reports configuration status without making upstream calls', async () => {
     const response = await worker.fetch(new Request('https://proxy.test/health'), env(), ctx());
     expect(await response.json()).toEqual({ ok: true, configured: true });
