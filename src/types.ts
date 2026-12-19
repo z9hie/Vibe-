@@ -20,7 +20,6 @@ export interface JamendoBridge {
   hide: () => Promise<void>;
   quit: () => Promise<void>;
   openExternal: (url: string) => Promise<void>;
-  requestJamendo: (params: Record<string, string | number>) => Promise<JamendoResponse>;
   onExpanded: (callback: (value: boolean) => void) => () => void;
 }
 

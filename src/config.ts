@@ -1,8 +1,7 @@
-// Идентификатор приложения Jamendo передаётся во время сборки.
-// Не сохраняй его в Git: для локальной сборки используй .env.local,
-// а для GitHub Actions — секрет VITE_JAMENDO_CLIENT_ID.
-export const JAMENDO_CLIENT_ID = (
-  import.meta.env.VITE_JAMENDO_CLIENT_ID || ''
-).trim();
+// Адрес серверного прокси. Jamendo client_id хранится только на сервере
+// и никогда не попадает в desktop-клиент.
+export const JAMENDO_PROXY_URL = (
+  import.meta.env.VITE_JAMENDO_PROXY_URL || ''
+).trim().replace(/\/+$/, '');
 
-export const JAMENDO_ENABLED = JAMENDO_CLIENT_ID.length > 0;
+export const JAMENDO_ENABLED = JAMENDO_PROXY_URL.length > 0;

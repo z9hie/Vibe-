@@ -140,22 +140,3 @@ ipcMain.handle('shell:open-external', async (_event, value) => {
   await shell.openExternal(url.toString());
 });
 
-ipcMain.handle('jamendo:request', async (_event, rawParams) => {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(rawParams || {})) {
-    if (value !== undefined && value !== null && value !== '') {
-      params.set(key, String(value));
-    }
-  }
-
-  const response = await fetch(`https://api.jamendo.com/v3.0/tracks/?${params.toString()}`, {
-    headers: { Accept: 'application/json' },
-  });
-
-  if (!response.ok) throw new Error(`Jamendo HTTP ${response.status}`);
-  const data = await response.json();
-  if (data?.headers?.status !== 'success') {
-    throw new Error(data?.headers?.error_message || 'Jamendo API error');
-  }
-  return data;
-});

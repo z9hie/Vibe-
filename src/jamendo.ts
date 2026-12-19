@@ -1,6 +1,5 @@
 import type { JamendoResponse, JamendoTrack, Track } from './types';
 
-const API_URL = 'https://api.jamendo.com/v3.0/tracks/';
 const ACCENTS = ['#c7f36b', '#a996ff', '#70d7ff', '#ff9f7a', '#f48ac2', '#f4d35e'];
 
 function accentFor(id: string) {
@@ -26,47 +25,37 @@ export function mapTrack(track: JamendoTrack): Track {
 }
 
 export async function fetchJamendoTracks({
-  clientId,
+  proxyUrl,
   query = '',
   tag = '',
   offset = 0,
   limit = 30,
 }: {
-  clientId: string;
+  proxyUrl: string;
   query?: string;
   tag?: string;
   offset?: number;
   limit?: number;
 }): Promise<Track[]> {
-  const params: Record<string, string | number> = {
-    client_id: clientId.trim(),
-    format: 'json',
-    limit,
-    offset,
-    type: 'single albumtrack',
-    include: 'musicinfo',
-    audioformat: 'mp32',
-    imagesize: 300,
-    order: query ? 'relevance' : 'popularity_week',
-  };
+  if (!proxyUrl) throw new Error('Jamendo proxy is not configured');
 
-  if (query.trim()) params.search = query.trim();
-  if (tag) params.tags = tag;
+  const params = new URLSearchParams({
+    query: query.trim(),
+    tag,
+    offset: String(offset),
+    limit: String(limit),
+  });
 
-  let data: JamendoResponse;
+  const response = await fetch(`${proxyUrl.replace(/\/+$/, '')}/v1/tracks?${params.toString()}`);
+  const data = await response.json().catch(() => null) as JamendoResponse | { error?: string } | null;
 
-  if (window.vibe?.requestJamendo) {
-    data = await window.vibe.requestJamendo(params);
-  } else {
-    const search = new URLSearchParams(
-      Object.entries(params).map(([key, value]) => [key, String(value)]),
-    );
-    const response = await fetch(`${API_URL}?${search.toString()}`);
-    if (!response.ok) throw new Error(`Jamendo HTTP ${response.status}`);
-    data = await response.json();
-    if (data?.headers?.status !== 'success') {
-      throw new Error(data?.headers?.error_message || 'Ошибка Jamendo API');
-    }
+  if (!response.ok) {
+    const message = data && 'error' in data ? data.error : '';
+    throw new Error(message || `Ошибка музыкального сервера (${response.status})`);
+  }
+
+  if (!data || !('headers' in data) || data.headers.status !== 'success') {
+    throw new Error('Некорректный ответ музыкального сервера');
   }
 
   return (data.results || []).map(mapTrack).filter((track) => Boolean(track.audio));

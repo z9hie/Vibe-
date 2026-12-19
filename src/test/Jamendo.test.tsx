@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JamendoBridge, JamendoResponse } from '../types';
+import type { JamendoResponse } from '../types';
 
 vi.mock('../config', () => ({
-  JAMENDO_CLIENT_ID: 'test-client',
+  JAMENDO_PROXY_URL: 'https://music-proxy.test',
   JAMENDO_ENABLED: true,
 }));
 
@@ -27,44 +27,44 @@ const response: JamendoResponse = {
   }],
 };
 
-function installBridge() {
-  const bridge: JamendoBridge = {
-    setExpanded: vi.fn().mockResolvedValue(true),
-    hide: vi.fn().mockResolvedValue(undefined),
-    quit: vi.fn().mockResolvedValue(undefined),
-    openExternal: vi.fn().mockResolvedValue(undefined),
-    requestJamendo: vi.fn().mockResolvedValue(response),
-    onExpanded: vi.fn().mockReturnValue(() => undefined),
-  };
-  window.vibe = bridge;
-  return bridge;
-}
+describe('Jamendo proxy', () => {
+  const fetchMock = vi.fn();
 
-describe('Jamendo application key', () => {
   beforeEach(() => {
     localStorage.clear();
     delete window.vibe;
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => response,
+    });
+    vi.stubGlobal('fetch', fetchMock);
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
-  it('uses the embedded application key without asking the listener to configure it', async () => {
-    const bridge = installBridge();
+  it('uses the server proxy without asking listeners for API credentials', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     fireEvent.contextMenu(screen.getByTitle('ПКМ — открыть VibePlayer'));
-    expect(screen.queryByText(/client_id/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/client_id|client_secret/i)).not.toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: 'Поиск' }));
     await user.type(screen.getByPlaceholderText('Трек, артист или настроение…'), 'api');
 
     expect(await screen.findByText('API Track', {}, { timeout: 2500 })).toBeInTheDocument();
     expect(screen.getByText('API Artist')).toBeInTheDocument();
-    await waitFor(() => expect(bridge.requestJamendo).toHaveBeenCalledWith(expect.objectContaining({
-      client_id: 'test-client',
-      search: 'api',
-      audioformat: 'mp32',
-    })), { timeout: 2500 });
+
+    await waitFor(() => {
+      const requestUrl = new URL(fetchMock.mock.calls.at(-1)?.[0]);
+      expect(requestUrl.origin + requestUrl.pathname).toBe('https://music-proxy.test/v1/tracks');
+      expect(requestUrl.searchParams.get('query')).toBe('api');
+      expect(requestUrl.searchParams.has('client_id')).toBe(false);
+    }, { timeout: 2500 });
   });
 });

@@ -24,7 +24,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { JAMENDO_CLIENT_ID } from './config';
+import { JAMENDO_PROXY_URL } from './config';
 import { DEMO_TRACKS } from './demo';
 import { fetchJamendoTracks } from './jamendo';
 import type { RepeatMode, Track, View } from './types';
@@ -95,7 +95,7 @@ export default function App() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   const [expanded, setExpanded] = useState(false);
-  const clientId = JAMENDO_CLIENT_ID;
+  const proxyUrl = JAMENDO_PROXY_URL;
   const [tracks, setTracks] = useState<Track[]>(DEMO_TRACKS);
   const [queue, setQueue] = useState<Track[]>(DEMO_TRACKS);
   const [current, setCurrent] = useState<Track>(DEMO_TRACKS[0]);
@@ -135,7 +135,7 @@ export default function App() {
   }, [expanded]);
 
   const loadTracks = useCallback(async () => {
-    if (!clientId.trim()) {
+    if (!proxyUrl.trim()) {
       const normalized = query.trim().toLowerCase();
       const demo = DEMO_TRACKS.filter((track) => {
         const matchesQuery = !normalized || `${track.title} ${track.artist} ${track.tags.join(' ')}`.toLowerCase().includes(normalized);
@@ -154,7 +154,7 @@ export default function App() {
 
     try {
       const result = await fetchJamendoTracks({
-        clientId,
+        proxyUrl,
         query: view === 'search' ? query : '',
         tag: activeTag,
       });
@@ -167,7 +167,7 @@ export default function App() {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [activeTag, clientId, query, view]);
+  }, [activeTag, proxyUrl, query, view]);
 
   useEffect(() => {
     if (view !== 'discover' && view !== 'search') return;
@@ -492,8 +492,8 @@ export default function App() {
                 <span>VIBE<small>PLAYER</small></span>
               </div>
               <div className="header-status">
-                <i className={clientId ? 'online' : ''} />
-                {clientId ? 'Jamendo' : 'Demo'}
+                <i className={proxyUrl ? 'online' : ''} />
+                {proxyUrl ? 'Jamendo' : 'Demo'}
               </div>
               <div className="header-actions no-drag">
                 <button onClick={() => toggleExpanded(false)} aria-label="Свернуть" title="Свернуть (Esc)">
@@ -591,8 +591,8 @@ export default function App() {
               {(view === 'discover' || view === 'search') && (
                 <div className="library-tools">
                   <div className="section-heading">
-                    <div><span className="eyebrow">{clientId ? 'JAMENDO CATALOG' : 'DEMO CATALOG'}</span><h2>{heading}</h2></div>
-                    <span className="catalog-status">{clientId ? 'Полный каталог' : 'Демо-каталог'}</span>
+                    <div><span className="eyebrow">{proxyUrl ? 'JAMENDO CATALOG' : 'DEMO CATALOG'}</span><h2>{heading}</h2></div>
+                    <span className="catalog-status">{proxyUrl ? 'Полный каталог' : 'Демо-каталог'}</span>
                   </div>
                   {view === 'search' && (
                     <label className="search-box">
@@ -623,7 +623,7 @@ export default function App() {
                 </div>
               )}
 
-              {!clientId && view === 'discover' && (
+              {!proxyUrl && view === 'discover' && (
                 <div className="demo-banner">
                   <span><AudioLines size={17} /></span>
                   <span><strong>Демо-режим</strong><small>Сейчас доступны три демонстрационных трека</small></span>
