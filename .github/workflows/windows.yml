@@ -1,0 +1,55 @@
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/364700b8-vibe
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Windows installer and portable app
+        run: npm run electron:build -- --publish never
+        env:
+          VITE_JAMENDO_CLIENT_ID: ${{ secrets.VITE_JAMENDO_CLIENT_ID }}
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VibePlayer-Windows
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach files to a tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem release/*.exe | ForEach-Object { $_.FullName }
+          gh release create $env:GITHUB_REF_NAME $files --repo $env:GITHUB_REPOSITORY --title "VibePlayer $env:GITHUB_REF_NAME" --notes "Windows installer and portable build."
