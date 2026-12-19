@@ -2,6 +2,12 @@ name: Deploy Jamendo proxy
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - arena/364700b8-vibe
+    paths:
+      - .github/workflows/deploy-jamendo-proxy.yml
+      - server/**
 
 permissions:
   contents: read
