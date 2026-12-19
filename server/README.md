@@ -6,9 +6,9 @@ This Cloudflare Worker keeps the Jamendo `client_id` out of the desktop app. It 
 
 1. Create a Cloudflare account and an API token with the **Edit Cloudflare Workers** template.
 2. In GitHub repository settings, add these Actions secrets:
-   - `CLOUDFLARE_API_TOKEN`
-   - `CLOUDFLARE_ACCOUNT_ID`
+   - `CLOUDFLARE_API_TOKEN` (use the **Edit Cloudflare Workers** template)
    - `JAMENDO_CLIENT_ID`
+   - `CLOUDFLARE_ACCOUNT_ID` is optional; the workflow tries to detect it automatically.
 3. Run the **Deploy Jamendo proxy** workflow manually.
 4. Copy the resulting `https://vibe-jamendo-proxy.<subdomain>.workers.dev` URL from the workflow log.
 5. Add it as the `VITE_JAMENDO_PROXY_URL` Actions secret.
