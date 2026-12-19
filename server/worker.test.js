@@ -48,6 +48,7 @@ describe('Jamendo proxy worker', () => {
     expect(upstream.searchParams.get('search')).toBe('lofi');
     expect(upstream.searchParams.get('tags')).toBe('electronic');
     expect(upstream.searchParams.get('limit')).toBe('10');
+    expect(upstream.searchParams.get('order')).toBe('relevance');
   });
 
   it('removes the private key from pagination links and responses', async () => {
@@ -75,6 +76,16 @@ describe('Jamendo proxy worker', () => {
     expect(response.status).toBe(200);
     expect(body).not.toContain('server-secret');
     expect(data.headers.next).toBe('https://proxy.test/v1/tracks?limit=10&offset=10&query=lofi&tag=electronic');
+  });
+
+  it('loads fresh releases by default and popular tracks on request', async () => {
+    await worker.fetch(new Request('https://proxy.test/v1/tracks?sort=latest'), env(), ctx());
+    let upstream = new URL(fetchMock.mock.calls.at(-1)[0]);
+    expect(upstream.searchParams.get('order')).toBe('releasedate_desc');
+
+    await worker.fetch(new Request('https://proxy.test/v1/tracks?sort=popular'), env(), ctx());
+    upstream = new URL(fetchMock.mock.calls.at(-1)[0]);
+    expect(upstream.searchParams.get('order')).toBe('popularity_week');
   });
 
   it('reports configuration status without making upstream calls', async () => {

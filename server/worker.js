@@ -1,5 +1,5 @@
 const JAMENDO_URL = 'https://api.jamendo.com/v3.0/tracks/';
-const CACHE_VERSION = '2';
+const CACHE_VERSION = '3';
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 90;
 const buckets = new Map();
@@ -92,6 +92,7 @@ export default {
 
     const query = (url.searchParams.get('query') || '').trim().slice(0, 120);
     const tag = (url.searchParams.get('tag') || '').trim().slice(0, 40);
+    const sort = url.searchParams.get('sort') === 'popular' ? 'popular' : 'latest';
     const limit = numberParam(url.searchParams.get('limit'), 30, 1, 50);
     const offset = numberParam(url.searchParams.get('offset'), 0, 0, 10_000);
 
@@ -104,7 +105,7 @@ export default {
       include: 'musicinfo',
       audioformat: 'mp32',
       imagesize: '300',
-      order: query ? 'relevance' : 'popularity_week',
+      order: query ? 'relevance' : sort === 'popular' ? 'popularity_week' : 'releasedate_desc',
     });
 
     if (query) params.set('search', query);
@@ -131,6 +132,7 @@ export default {
         offset: String(offset + limit),
       });
       if (query) nextParams.set('query', query);
+      else nextParams.set('sort', sort);
       if (tag) nextParams.set('tag', tag);
       data.headers.next = `${url.origin}/v1/tracks?${nextParams.toString()}`;
     }

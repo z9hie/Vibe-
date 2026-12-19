@@ -117,6 +117,7 @@ export default function App() {
   const [repeat, setRepeat] = useState<RepeatMode>('off');
   const [toast, setToast] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [sort, setSort] = useState<'latest' | 'popular'>('latest');
 
   const isFavorite = favorites.some((track) => track.id === current.id);
   const activeList = view === 'queue' ? queue : view === 'favorites' ? favorites : tracks;
@@ -157,6 +158,7 @@ export default function App() {
         proxyUrl,
         query: view === 'search' ? query : '',
         tag: activeTag,
+        sort,
       });
       if (id !== requestId.current) return;
       setTracks(result);
@@ -167,7 +169,7 @@ export default function App() {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [activeTag, proxyUrl, query, view]);
+  }, [activeTag, proxyUrl, query, sort, view]);
 
   useEffect(() => {
     if (view !== 'discover' && view !== 'search') return;
@@ -412,7 +414,7 @@ export default function App() {
           </button>
           <span className="track-meta">
             {track.tags[0] && <em>{track.tags[0]}</em>}
-            <small>{formatTime(track.duration)}</small>
+            <small>{track.year ? `${track.year} · ` : ''}{formatTime(track.duration)}</small>
           </span>
           <div className="track-actions">
             <button
@@ -484,6 +486,8 @@ export default function App() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            onContextMenu={(event) => { event.preventDefault(); toggleExpanded(false); }}
+            title="ПКМ — свернуть VibePlayer"
             style={{ '--accent': current.accent } as CSSProperties}
           >
             <header className="player-header drag-region">
@@ -645,7 +649,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {!isElectron && !expanded && <div className="preview-hint">ПКМ по Dynamic Island — открыть плеер <span>•</span> Space — play/pause</div>}
+      {!isElectron && !expanded && <div className="preview-hint">ПКМ по Dynamic Island — открыть или свернуть плеер <span>•</span> Space — play/pause</div>}
     </main>
   );
 }

@@ -21,6 +21,7 @@ export function mapTrack(track: JamendoTrack): Track {
     license: track.license_ccurl || '',
     tags: [...(tags?.genres || []), ...(tags?.vartags || [])].slice(0, 3),
     accent: accentFor(String(track.id)),
+    year: track.releasedate?.slice(0, 4) || '',
   };
 }
 
@@ -30,12 +31,14 @@ export async function fetchJamendoTracks({
   tag = '',
   offset = 0,
   limit = 30,
+  sort = 'latest',
 }: {
   proxyUrl: string;
   query?: string;
   tag?: string;
   offset?: number;
   limit?: number;
+  sort?: 'latest' | 'popular';
 }): Promise<Track[]> {
   if (!proxyUrl) throw new Error('Jamendo proxy is not configured');
 
@@ -44,6 +47,7 @@ export async function fetchJamendoTracks({
     tag,
     offset: String(offset),
     limit: String(limit),
+    sort,
   });
 
   const response = await fetch(`${proxyUrl.replace(/\/+$/, '')}/v1/tracks?${params.toString()}`);

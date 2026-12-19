@@ -29,6 +29,9 @@ describe('VibePlayer', () => {
     expect(screen.getByText('Демо-режим')).toBeInTheDocument();
     expect(screen.queryByLabelText('Настройки')).not.toBeInTheDocument();
     expect(screen.queryByText(/client_id/i)).not.toBeInTheDocument();
+
+    fireEvent.contextMenu(screen.getByTitle('ПКМ — свернуть VibePlayer'));
+    expect(await screen.findByTitle('ПКМ — открыть VibePlayer')).toBeInTheDocument();
   });
 
   it('stores favorite tracks locally', async () => {

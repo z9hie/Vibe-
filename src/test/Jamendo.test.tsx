@@ -47,6 +47,15 @@ describe('Jamendo proxy', () => {
     vi.unstubAllGlobals();
   });
 
+  it('requests the newest Jamendo releases by default', async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      const requestUrl = new URL(fetchMock.mock.calls.at(-1)?.[0]);
+      expect(requestUrl.searchParams.get('sort')).toBe('latest');
+    });
+  });
+
   it('uses the server proxy without asking listeners for API credentials', async () => {
     const user = userEvent.setup();
     render(<App />);

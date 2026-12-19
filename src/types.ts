@@ -10,6 +10,7 @@ export interface Track {
   license: string;
   tags: string[];
   accent: string;
+  year?: string;
 }
 
 export type View = 'discover' | 'search' | 'queue' | 'favorites';
@@ -32,6 +33,7 @@ export interface JamendoTrack {
   album_image: string;
   image: string;
   audio: string;
+  releasedate?: string;
   shareurl: string;
   license_ccurl: string;
   musicinfo?: {
