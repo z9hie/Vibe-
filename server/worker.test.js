@@ -82,6 +82,7 @@ describe('Jamendo proxy worker', () => {
     await worker.fetch(new Request('https://proxy.test/v1/tracks?sort=latest'), env(), ctx());
     let upstream = new URL(fetchMock.mock.calls.at(-1)[0]);
     expect(upstream.searchParams.get('order')).toBe('releasedate_desc');
+    expect(upstream.searchParams.get('groupby')).toBe('artist_id');
 
     await worker.fetch(new Request('https://proxy.test/v1/tracks?sort=popular'), env(), ctx());
     upstream = new URL(fetchMock.mock.calls.at(-1)[0]);

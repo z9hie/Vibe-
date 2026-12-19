@@ -10,11 +10,12 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -38,10 +39,35 @@ jobs:
           VITE_JAMENDO_PROXY_URL: ${{ secrets.VITE_JAMENDO_PROXY_URL || 'https://vibe-jamendo-proxy.z9hie.workers.dev' }}
 
       - name: Upload Windows artifacts
+        id: windows_artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ vars.SIGNPATH_ENABLED == 'true' && 'VibePlayer-Windows-Unsigned' || 'VibePlayer-Windows' }}
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Sign Windows artifacts with SignPath
+        if: ${{ vars.SIGNPATH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') }}
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.windows_artifact.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          output-artifact-directory: signed
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+
+      - name: Upload signed Windows artifacts
+        if: ${{ vars.SIGNPATH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v4
         with:
           name: VibePlayer-Windows
-          path: release/*.exe
+          path: signed/*.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -51,5 +77,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = Get-ChildItem release/*.exe | ForEach-Object { $_.FullName }
-          gh release create $env:GITHUB_REF_NAME $files --repo $env:GITHUB_REPOSITORY --title "VibePlayer $env:GITHUB_REF_NAME" --notes "Windows installer and portable build."
+          $signed = Get-ChildItem signed/*.exe -ErrorAction SilentlyContinue
+          $built = Get-ChildItem release/*.exe -ErrorAction SilentlyContinue
+          if ($signed) {
+            $files = $signed.FullName
+          } else {
+            $files = $built.FullName
+          }
+          if (-not $files) { throw 'No Windows executables found' }
+          gh release create $env:GITHUB_REF_NAME $files --repo $env:GITHUB_REPOSITORY --title "VibePlayer $env:GITHUB_REF_NAME" --notes "Windows installer and portable build. Code signing policy: https://github.com/z9hie/Vibe-/blob/$env:GITHUB_REF_NAME/CODE_SIGNING.md"

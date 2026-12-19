@@ -109,6 +109,7 @@ export default {
     });
 
     if (query) params.set('search', query);
+    else params.set('groupby', 'artist_id');
     if (tag) params.set('tags', tag);
 
     let data;

@@ -32,3 +32,6 @@ Windows может показать предупреждение SmartScreen, п
 ## Музыка
 
 Каталог Jamendo уже подключён: поиск, очередь и избранное работают без регистрации и настройки. Слушателю не нужны аккаунт разработчика, ключи или дополнительные программы.
+## Code signing policy
+
+[Code signing policy](CODE_SIGNING.md) — правила подписи Windows-сборок и конфиденциальности. Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
