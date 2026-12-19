@@ -1,0 +1,43 @@
+import type { Track } from './types';
+
+export const DEMO_TRACKS: Track[] = [
+  {
+    id: 'demo-1',
+    title: 'Neon Motion',
+    artist: 'Vibe Demo',
+    album: 'Interface Sessions',
+    duration: 0,
+    cover: '',
+    audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+    shareUrl: 'https://www.soundhelix.com/audio-examples',
+    license: '',
+    tags: ['electronic', 'demo'],
+    accent: '#c7f36b',
+  },
+  {
+    id: 'demo-2',
+    title: 'Afterglow',
+    artist: 'Vibe Demo',
+    album: 'Interface Sessions',
+    duration: 0,
+    cover: '',
+    audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+    shareUrl: 'https://www.soundhelix.com/audio-examples',
+    license: '',
+    tags: ['ambient', 'demo'],
+    accent: '#a996ff',
+  },
+  {
+    id: 'demo-3',
+    title: 'Night Drive',
+    artist: 'Vibe Demo',
+    album: 'Interface Sessions',
+    duration: 0,
+    cover: '',
+    audio: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
+    shareUrl: 'https://www.soundhelix.com/audio-examples',
+    license: '',
+    tags: ['synthwave', 'demo'],
+    accent: '#70d7ff',
+  },
+];
