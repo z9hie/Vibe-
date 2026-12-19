@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AudioLines,
@@ -7,8 +7,6 @@ import {
   Compass,
   ExternalLink,
   Heart,
-  KeyRound,
-  Library,
   ListMusic,
   LoaderCircle,
   Music2,
@@ -18,7 +16,6 @@ import {
   Repeat,
   Repeat1,
   Search,
-  Settings,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -27,6 +24,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { JAMENDO_CLIENT_ID } from './config';
 import { DEMO_TRACKS } from './demo';
 import { fetchJamendoTracks } from './jamendo';
 import type { RepeatMode, Track, View } from './types';
@@ -97,10 +95,7 @@ export default function App() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   const [expanded, setExpanded] = useState(false);
-  const [clientId, setClientId] = useState(
-    () => localStorage.getItem('vibe:jamendo-client-id') || import.meta.env.VITE_JAMENDO_CLIENT_ID || '',
-  );
-  const [draftClientId, setDraftClientId] = useState(clientId);
+  const clientId = JAMENDO_CLIENT_ID;
   const [tracks, setTracks] = useState<Track[]>(DEMO_TRACKS);
   const [queue, setQueue] = useState<Track[]>(DEMO_TRACKS);
   const [current, setCurrent] = useState<Track>(DEMO_TRACKS[0]);
@@ -120,7 +115,6 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<RepeatMode>('off');
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -194,7 +188,10 @@ export default function App() {
     }
   }, [muted, volume]);
 
-  useEffect(() => window.vibe?.onExpanded((value) => setExpanded(value)), []);
+  useEffect(() => {
+    localStorage.removeItem('vibe:jamendo-client-id');
+    return window.vibe?.onExpanded((value) => setExpanded(value));
+  }, []);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -313,11 +310,10 @@ export default function App() {
       const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
 
       if (event.key === 'Escape') {
-        if (settingsOpen) setSettingsOpen(false);
-        else if (expanded) toggleExpanded(false);
+        if (expanded) toggleExpanded(false);
         return;
       }
-      if (typing || settingsOpen) return;
+      if (typing) return;
 
       if (event.code === 'Space') {
         event.preventDefault();
@@ -331,7 +327,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [expanded, nextTrack, previousTrack, settingsOpen, toggleExpanded, togglePlay]);
+  }, [expanded, nextTrack, previousTrack, toggleExpanded, togglePlay]);
 
   const toggleFavorite = (track: Track) => {
     const exists = favorites.some((item) => item.id === track.id);
@@ -346,17 +342,6 @@ export default function App() {
     }
     setQueue((items) => [...items, track]);
     notify('Добавлено в очередь');
-  };
-
-  const saveSettings = (event: FormEvent) => {
-    event.preventDefault();
-    const value = draftClientId.trim();
-    setClientId(value);
-    if (value) localStorage.setItem('vibe:jamendo-client-id', value);
-    else localStorage.removeItem('vibe:jamendo-client-id');
-    setSettingsOpen(false);
-    setView('discover');
-    notify(value ? 'Jamendo подключён' : 'Включён демо‑режим');
   };
 
   const seek = (value: number) => {
@@ -511,9 +496,6 @@ export default function App() {
                 {clientId ? 'Jamendo' : 'Demo'}
               </div>
               <div className="header-actions no-drag">
-                <button onClick={() => { setDraftClientId(clientId); setSettingsOpen(true); }} aria-label="Настройки" title="Настройки">
-                  <Settings size={17} />
-                </button>
                 <button onClick={() => toggleExpanded(false)} aria-label="Свернуть" title="Свернуть (Esc)">
                   <ChevronDown size={19} />
                 </button>
@@ -609,8 +591,8 @@ export default function App() {
               {(view === 'discover' || view === 'search') && (
                 <div className="library-tools">
                   <div className="section-heading">
-                    <div><span className="eyebrow">JAMENDO CATALOG</span><h2>{heading}</h2></div>
-                    {!clientId && <button className="connect-button" onClick={() => setSettingsOpen(true)}><KeyRound size={14} /> Подключить</button>}
+                    <div><span className="eyebrow">{clientId ? 'JAMENDO CATALOG' : 'DEMO CATALOG'}</span><h2>{heading}</h2></div>
+                    <span className="catalog-status">{clientId ? 'Полный каталог' : 'Демо-каталог'}</span>
                   </div>
                   {view === 'search' && (
                     <label className="search-box">
@@ -642,11 +624,10 @@ export default function App() {
               )}
 
               {!clientId && view === 'discover' && (
-                <button className="demo-banner" onClick={() => setSettingsOpen(true)}>
-                  <span><KeyRound size={17} /></span>
-                  <span><strong>Демо‑режим</strong><small>Добавь Jamendo client_id для полного каталога</small></span>
-                  <ChevronDown size={16} className="rotate-arrow" />
-                </button>
+                <div className="demo-banner">
+                  <span><AudioLines size={17} /></span>
+                  <span><strong>Демо-режим</strong><small>Сейчас доступны три демонстрационных трека</small></span>
+                </div>
               )}
 
               <div className="track-list">{listContent}</div>
@@ -656,52 +637,6 @@ export default function App() {
               <span><i className={playing ? 'pulse' : ''} /> {playing ? 'Воспроизведение' : 'Пауза'}</span>
               <span><kbd>Space</kbd> play <kbd>Ctrl</kbd> + <kbd>←</kbd><kbd>→</kbd></span>
             </footer>
-
-            <AnimatePresence>
-              {settingsOpen && (
-                <motion.div className="settings-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <motion.form
-                    className="settings-panel"
-                    initial={{ y: 18, scale: 0.98 }}
-                    animate={{ y: 0, scale: 1 }}
-                    exit={{ y: 12, scale: 0.98 }}
-                    onSubmit={saveSettings}
-                  >
-                    <div className="settings-heading">
-                      <span className="settings-icon"><KeyRound size={21} /></span>
-                      <div><span className="eyebrow">ИСТОЧНИК МУЗЫКИ</span><h2>Подключить Jamendo</h2></div>
-                      <button type="button" onClick={() => setSettingsOpen(false)}><X size={18} /></button>
-                    </div>
-                    <p>Создай бесплатное приложение в Jamendo Developer Portal и вставь его <b>client_id</b>. Это не пароль.</p>
-                    <button type="button" className="developer-link" onClick={() => openExternal('https://devportal.jamendo.com/')}>
-                      Открыть Developer Portal <ExternalLink size={14} />
-                    </button>
-                    <label className="client-field">
-                      <span>Jamendo client_id</span>
-                      <input
-                        value={draftClientId}
-                        onChange={(event) => setDraftClientId(event.target.value)}
-                        placeholder="Например, 7a1b2c3d"
-                        autoFocus
-                        spellCheck={false}
-                      />
-                    </label>
-                    <div className="settings-note"><Library size={17} /><span>Треки воспроизводятся через официальный API Jamendo. Права и лицензии принадлежат авторам.</span></div>
-                    <div className="settings-actions">
-                      {clientId && <button type="button" className="secondary" onClick={() => {
-                        setDraftClientId('');
-                        setClientId('');
-                        localStorage.removeItem('vibe:jamendo-client-id');
-                        setSettingsOpen(false);
-                        setView('discover');
-                        notify('Jamendo отключён, включён демо‑режим');
-                      }}>Отключить</button>}
-                      <button type="submit" className="primary"><Check size={17} /> Сохранить</button>
-                    </div>
-                  </motion.form>
-                </motion.div>
-              )}
-            </AnimatePresence>
 
             <AnimatePresence>
               {toast && <motion.div className="toast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 5 }}><Check size={15} />{toast}</motion.div>}
