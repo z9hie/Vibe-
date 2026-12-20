@@ -1,7 +1,8 @@
 import * as config from './functions/api/config.js';
 import * as me from './functions/api/me.js';
 import * as reviews from './functions/api/reviews.js';
-import * as telegram from './functions/api/auth/telegram.js';
+import * as emailRequest from './functions/api/auth/email/request.js';
+import * as emailVerify from './functions/api/auth/email/verify.js';
 import * as logout from './functions/api/auth/logout.js';
 import { json } from './functions/_lib/http.js';
 
@@ -13,7 +14,8 @@ const routes = {
     POST: reviews.onRequestPost,
     DELETE: reviews.onRequestDelete,
   },
-  '/api/auth/telegram': { POST: telegram.onRequestPost },
+  '/api/auth/email/request': { POST: emailRequest.onRequestPost },
+  '/api/auth/email/verify': { POST: emailVerify.onRequestPost },
   '/api/auth/logout': { POST: logout.onRequestPost },
 };
 

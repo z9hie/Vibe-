@@ -32,7 +32,7 @@ async function signingKey(secret, usage) {
 export async function createSessionCookie(user, secret) {
   if (typeof secret !== 'string' || secret.length < 32) throw new Error('Не настроен секрет сессии.');
   const payload = encodeBase64Url(encoder.encode(JSON.stringify({
-    provider: 'telegram',
+    provider: user.provider || 'telegram',
     id: user.id,
     name: user.name,
     expires: Math.floor(Date.now() / 1000) + SESSION_SECONDS,
@@ -52,7 +52,7 @@ export async function getSession(request, secret) {
     const valid = await crypto.subtle.verify('HMAC', key, decodeBase64Url(signature), encoder.encode(payload));
     if (!valid) return null;
     const session = JSON.parse(decoder.decode(decodeBase64Url(payload)));
-    if (session.provider !== 'telegram' || typeof session.id !== 'string' ||
+    if (!['telegram', 'email'].includes(session.provider) || typeof session.id !== 'string' ||
         typeof session.name !== 'string' || !Number.isFinite(session.expires) ||
         session.expires <= Math.floor(Date.now() / 1000)) return null;
     return session;

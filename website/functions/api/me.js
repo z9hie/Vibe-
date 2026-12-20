@@ -8,7 +8,7 @@ export async function onRequestGet({ request, env }) {
 
   const review = await env.DB.prepare(
     'SELECT rating, comment FROM reviews WHERE provider = ? AND provider_user_id = ?',
-  ).bind('telegram', session.id).first();
+  ).bind(session.provider, session.id).first();
   return json({
     user: { name: session.name },
     review: review ? { rating: review.rating, comment: review.comment } : null,

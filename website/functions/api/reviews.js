@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }) {
   if (!isSameOrigin(request)) return json({ error: 'Недопустимый источник запроса.' }, 403);
   if (!env.DB) return json({ error: 'Отзывы ещё не настроены.' }, 503);
   const session = await getSession(request, env.SESSION_SECRET);
-  if (!session) return json({ error: 'Войди через Telegram, чтобы оставить отзыв.' }, 401);
+  if (!session) return json({ error: 'Войди по почте, чтобы оставить отзыв.' }, 401);
 
   let body;
   try {
@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
     'ON CONFLICT(provider, provider_user_id) DO UPDATE SET ' +
       'display_name = excluded.display_name, rating = excluded.rating, ' +
     'comment = excluded.comment, updated_at = unixepoch()',
-  ).bind('telegram', session.id, session.name, rating, comment).run();
+  ).bind(session.provider, session.id, session.name, rating, comment).run();
   return json({ ok: true });
 }
 
@@ -54,8 +54,8 @@ export async function onRequestDelete({ request, env }) {
   if (!isSameOrigin(request)) return json({ error: 'Недопустимый источник запроса.' }, 403);
   if (!env.DB) return json({ error: 'Отзывы ещё не настроены.' }, 503);
   const session = await getSession(request, env.SESSION_SECRET);
-  if (!session) return json({ error: 'Войди через Telegram, чтобы управлять отзывом.' }, 401);
+  if (!session) return json({ error: 'Войди по почте, чтобы управлять отзывом.' }, 401);
   await env.DB.prepare('DELETE FROM reviews WHERE provider = ? AND provider_user_id = ?')
-    .bind('telegram', session.id).run();
+    .bind(session.provider, session.id).run();
   return json({ ok: true });
 }

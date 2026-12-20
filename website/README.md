@@ -1,6 +1,6 @@
 # vibecodrs.tech
 
-Минимальная статическая страница VibePlayer. Сборка не нужна. Кнопки читают публичный GitHub Release репозитория `z9hie/Vibe-` и показывают опубликованные установщик и portable-файл.
+Сайт VibePlayer: статическая страница, API отзывов и вход по коду из письма. `npm run build` копирует публичные файлы без сборщика. Кнопки читают публичный GitHub Release репозитория `z9hie/Vibe-` и показывают опубликованные установщик и portable-файл.
 
 ## Cloudflare Workers (текущий способ публикации)
 
@@ -14,9 +14,9 @@ npm run deploy
 
 Worker называется `vibeplayer`. `build.mjs` копирует только публичные файлы в `dist`, а `worker.js` подключает существующие обработчики `/api/*`. Исходники серверной части и секреты в статические файлы не попадают.
 
-### Отзывы и Telegram
+### Отзывы и вход по почте
 
-Создай базу командой `npx --yes wrangler@4 d1 create vibeplayer-reviews`. Добавь полученный `database_id` в `wrangler.jsonc`:
+Для нового развёртывания создай базу командой `npx --yes wrangler@4 d1 create vibeplayer-reviews`. В существующем проекте база уже подключена, повторно создавать её не нужно. Пример привязки:
 
 ```json
 "d1_databases": [{
@@ -28,18 +28,20 @@ Worker называется `vibeplayer`. `build.mjs` копирует толь�
 ```
 
 Примени схему: `npx --yes wrangler@4 d1 migrations apply vibeplayer-reviews --remote`.
-Добавь `TELEGRAM_BOT_USERNAME` (имя бота без `@`) в секцию `vars` конфигурации. Секреты вводи только через интерактивные команды:
+Команда применяет все миграции, включая `0002_email_auth.sql`: существующие отзывы сохраняются.
+
+Для отправки писем подключи Resend, подтверди домен отправителя и добавь `EMAIL_FROM` в `vars` конфигурации, например `VibePlayer <login@auth.vibecodrs.tech>`. Секреты вводи только через интерактивные команды:
 
 ```powershell
-npx --yes wrangler@4 secret put TELEGRAM_BOT_TOKEN
+npx --yes wrangler@4 secret put RESEND_API_KEY
 npx --yes wrangler@4 secret put SESSION_SECRET
 ```
 
-`SESSION_SECRET` — случайный секрет длиной не менее 32 символов. Не сохраняй секреты в Git. После изменения конфигурации выполни `npm run deploy`. Без этих настроек страница работает, но отзывы и вход недоступны.
+`SESSION_SECRET` — случайный секрет длиной не менее 32 символов. Если он уже задан, не меняй без необходимости: это завершит существующие сессии. Не сохраняй секреты в Git. После изменения конфигурации выполни `npm run deploy`. Без настройки почты страница и чтение отзывов работают, но новые пользователи не могут войти. Полная инструкция: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### Домен
 
-Добавь `vibecodrs.tech` в Cloudflare и замени NS у регистратора на выданные Cloudflare. Сохрани существующие DNS-записи, особенно почтовые. После активации зоны открой Worker → Settings → Domains & Routes → Add → Custom Domain и укажи `vibecodrs.tech`. Cloudflare настроит DNS для Worker и HTTPS. Для Telegram Login укажи этот домен через `/setdomain` в BotFather.
+Домен уже настроен. При работе над входом не меняй NS и привязку Worker. DNS-записи подтверждения почтового отправителя добавляются отдельно и не должны заменять существующие MX/TXT.
 
 ## Cloudflare Pages (альтернативный способ)
 

@@ -109,7 +109,7 @@
           <div>
             <p class="product-kicker">ОТЗЫВЫ ПОЛЬЗОВАТЕЛЕЙ</p>
             <h2 id="reviews-title">Как тебе VibePlayer?</h2>
-            <p class="reviews-intro">Одна оценка на Telegram-аккаунт. Можно изменить её позже.</p>
+            <p class="reviews-intro">Войди по коду из письма. Одна оценка на аккаунт — её можно изменить позже.</p>
           </div>
           <div class="rating-card" aria-live="polite">
             <div class="rating-main"><strong data-rating-average>—</strong><span>/ 5</span></div>
@@ -127,14 +127,35 @@
 
         <div class="reviews-body">
           <div class="review-compose">
-            <p class="auth-status" data-auth-status>Проверяем вход через Telegram…</p>
-            <div class="telegram-widget" data-telegram-widget></div>
+            <p class="auth-status" data-auth-status role="status">Проверяем вход…</p>
+            <div class="email-auth" data-email-auth hidden>
+              <form data-email-form>
+                <label>Как тебя называть
+                  <input name="name" autocomplete="nickname" maxlength="60" placeholder="Имя для отзывов" required />
+                </label>
+                <label>Электронная почта
+                  <input name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required />
+                </label>
+                <small>Без пароля и Telegram. Почта нужна только для входа и не видна другим пользователям. Если аккаунта ещё нет, создадим его после подтверждения кода.</small>
+                <button class="submit-review" type="submit" data-send-code>Получить код</button>
+              </form>
+              <form data-code-form hidden>
+                <label>Код из письма
+                  <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required />
+                </label>
+                <small data-code-note>Код действует 10 минут. Если письма нет, проверь «Спам».</small>
+                <button class="submit-review" type="submit" data-verify-code>Войти</button>
+                <button class="text-button" type="button" data-resend-code>Отправить ещё раз</button>
+                <button class="text-button" type="button" data-change-email>Изменить почту или имя</button>
+              </form>
+              <p class="review-error" data-auth-error role="alert" hidden></p>
+            </div>
             <div class="review-editor" data-review-editor hidden>
               <div class="review-account">
                 <div class="account-badge" aria-hidden="true">
                   <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
                 </div>
-                <div><strong data-review-user></strong><span>Telegram-аккаунт</span></div>
+                <div><strong data-review-user></strong><span>Личный аккаунт</span></div>
                 <button class="text-button" type="button" data-logout>Выйти</button>
               </div>
               <form data-review-form>

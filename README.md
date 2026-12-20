@@ -80,7 +80,7 @@ npm run electron:dev
 
 **[vibecodrs.tech](https://vibecodrs.tech)** — страница проекта с загрузками и отзывами. Исходники находятся в [`website/`](website/), инструкции по развёртыванию — в [README сайта](website/README.md).
 
-Сайт использует Cloudflare Workers, базу D1 для отзывов и Telegram Login. Кнопки скачивания получают список опубликованных файлов из GitHub Releases.
+Сайт использует Cloudflare Workers, базу D1 для отзывов и вход по одноразовому коду из письма (нужна настройка отправки через Resend). Кнопки скачивания получают список опубликованных файлов из GitHub Releases.
 
 ## Ограничения
 

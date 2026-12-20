@@ -5,7 +5,15 @@ const negativeElement = document.querySelector('[data-rating-negative]');
 const summaryStars = [...document.querySelectorAll('.rating-stars svg')];
 const reviewList = document.querySelector('[data-review-list]');
 const authStatus = document.querySelector('[data-auth-status]');
-const telegramWidget = document.querySelector('[data-telegram-widget]');
+const emailAuth = document.querySelector('[data-email-auth]');
+const emailForm = document.querySelector('[data-email-form]');
+const codeForm = document.querySelector('[data-code-form]');
+const sendCodeButton = document.querySelector('[data-send-code]');
+const verifyCodeButton = document.querySelector('[data-verify-code]');
+const resendCodeButton = document.querySelector('[data-resend-code]');
+const changeEmailButton = document.querySelector('[data-change-email]');
+const codeNote = document.querySelector('[data-code-note]');
+const authError = document.querySelector('[data-auth-error]');
 const reviewEditor = document.querySelector('[data-review-editor]');
 const setupNote = document.querySelector('[data-review-setup]');
 const usernameElement = document.querySelector('[data-review-user]');
@@ -20,6 +28,10 @@ let selectedRating = 0;
 let account = null;
 let reviewsConfigured = false;
 let refreshPending = false;
+let loginReady = false;
+let challenge = null;
+let resendAvailableAt = 0;
+let loginPending = false;
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -103,7 +115,7 @@ function renderReviews(reviews) {
     const author = document.createElement('div');
     author.className = 'review-author';
     const name = document.createElement('strong');
-    name.textContent = review.display_name || 'Пользователь Telegram';
+    name.textContent = review.display_name || 'Слушатель';
     const date = document.createElement('time');
     date.textContent = formatDate(review.updated_at);
     if (Number.isFinite(Number(review.updated_at))) {
@@ -157,12 +169,12 @@ function setError(message = '') {
 
 function showAccount(data) {
   account = data?.user || null;
-  telegramWidget.replaceChildren();
+  emailAuth.hidden = Boolean(account) || !loginReady;
   setupNote.hidden = true;
   if (!account) {
     reviewEditor.hidden = true;
     authStatus.hidden = false;
-    authStatus.textContent = 'Войди через Telegram, чтобы поставить оценку или написать отзыв.';
+    authStatus.textContent = 'Войди по почте, чтобы поставить оценку или написать отзыв.';
     return;
   }
 
@@ -192,32 +204,83 @@ async function loadAccount() {
   }
 }
 
-async function telegramLogin(user) {
-  authStatus.hidden = false;
-  authStatus.textContent = 'Проверяем Telegram-аккаунт…';
+function setAuthError(message = '') {
+  authError.textContent = message;
+  authError.hidden = !message;
+}
+
+function updateResendButton() {
+  const seconds = Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000));
+  resendCodeButton.disabled = loginPending || seconds > 0;
+  resendCodeButton.textContent = seconds ? `Отправить ещё раз через ${seconds} с` : 'Отправить ещё раз';
+}
+
+function setLoginPending(pending) {
+  loginPending = pending;
+  sendCodeButton.disabled = pending;
+  verifyCodeButton.disabled = pending;
+  changeEmailButton.disabled = pending;
+  updateResendButton();
+}
+
+async function requestCode() {
+  if (loginPending || !emailForm.reportValidity()) return;
+  setAuthError();
+  setLoginPending(true);
   try {
-    await api('/api/auth/telegram', {
+    const data = await api('/api/auth/email/request', {
       method: 'POST',
-      body: JSON.stringify({ user }),
+      body: JSON.stringify({ email: emailForm.elements.email.value.trim(), name: emailForm.elements.name.value.trim() }),
     });
-    await loadAccount();
+    challenge = data.challenge;
+    resendAvailableAt = Date.now() + data.retryAfter * 1000;
+    emailForm.hidden = true;
+    codeForm.hidden = false;
+    codeForm.reset();
+    codeNote.textContent = `Код отправлен на ${emailForm.elements.email.value.trim()}. Действует 10 минут. Если письма нет, проверь «Спам».`;
+    codeForm.elements.code.focus();
   } catch (error) {
-    authStatus.textContent = error.message;
+    setAuthError(error.message);
+  } finally {
+    setLoginPending(false);
   }
 }
 
-window.onTelegramAuth = telegramLogin;
+emailForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void requestCode();
+});
+resendCodeButton.addEventListener('click', () => void requestCode());
+changeEmailButton.addEventListener('click', () => {
+  challenge = null;
+  emailForm.hidden = false;
+  codeForm.hidden = true;
+  setAuthError();
+  emailForm.elements.email.focus();
+});
 
-function addTelegramWidget(username) {
-  const script = document.createElement('script');
-  script.async = true;
-  script.src = 'https://telegram.org/js/telegram-widget.js?22';
-  script.dataset.telegramLogin = username;
-  script.dataset.size = 'medium';
-  script.dataset.userpic = 'false';
-  script.dataset.onauth = 'onTelegramAuth(user)';
-  telegramWidget.replaceChildren(script);
-}
+codeForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (loginPending || !challenge) return;
+  setAuthError();
+  setLoginPending(true);
+  try {
+    await api('/api/auth/email/verify', {
+      method: 'POST',
+      body: JSON.stringify({ challenge, code: codeForm.elements.code.value.trim() }),
+    });
+    challenge = null;
+    codeForm.reset();
+    codeForm.hidden = true;
+    emailForm.hidden = false;
+    await loadAccount();
+  } catch (error) {
+    setAuthError(error.message);
+  } finally {
+    setLoginPending(false);
+  }
+});
+window.setInterval(updateResendButton, 1000);
 
 for (const button of ratingButtons) {
   button.addEventListener('click', () => setSelectedRating(button.dataset.ratingChoice));
@@ -267,7 +330,7 @@ async function initializeReviews() {
   if (location.protocol === 'file:') {
     authStatus.hidden = true;
     setupNote.hidden = false;
-    setupNote.textContent = 'Отзывы появятся после публикации сайта и настройки Telegram-входа.';
+    setupNote.textContent = 'Отзывы появятся после публикации сайта и настройки входа по почте.';
     reviewList.textContent = 'В локальном предпросмотре лента отзывов не подключена.';
     return;
   }
@@ -281,18 +344,18 @@ async function initializeReviews() {
       reviewList.textContent = 'Отзывы пока не подключены.';
     }
 
-    if (config.telegramLoginReady) {
-      addTelegramWidget(config.botUsername);
+    loginReady = Boolean(config.emailLoginReady);
+    if (loginReady) {
       await loadAccount();
     } else {
       authStatus.hidden = true;
       setupNote.hidden = false;
-      setupNote.textContent = 'Telegram-вход появится после настройки на сайте. Телефон и почта не запрашиваются.';
+      setupNote.textContent = 'Вход по коду из письма скоро появится. Сервис отправки писем ещё настраивается.';
     }
   } catch {
     authStatus.hidden = true;
     setupNote.hidden = false;
-    setupNote.textContent = 'Отзывы появятся после настройки Telegram-входа и подключения базы.';
+    setupNote.textContent = 'Отзывы появятся после настройки входа по почте и подключения базы.';
     reviewList.textContent = 'Не удалось подключиться к ленте отзывов.';
   }
 }

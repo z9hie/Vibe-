@@ -14,7 +14,7 @@ test('static files are handled by assets', async () => {
 test('configuration reports missing bindings without failing', async () => {
   const response = await worker.fetch(request('/api/config'), {});
   assert.deepEqual(await response.json(), {
-    reviewsReady: false, telegramLoginReady: false, botUsername: '',
+    reviewsReady: false, emailLoginReady: false,
   });
 });
 

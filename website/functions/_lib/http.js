@@ -33,8 +33,32 @@ export function readCookie(request, name) {
 export async function readJson(request, maxBytes = 8192) {
   const size = Number(request.headers.get('content-length') || 0);
   if (size > maxBytes) throw new Error('Слишком большой запрос.');
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error('Некорректный формат запроса.');
+  const chunks = [];
+  let length = 0;
   try {
-    return await request.json();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > maxBytes) {
+        await reader.cancel();
+        throw new Error('Слишком большой запрос.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     throw new Error('Некорректный формат запроса.');
   }
