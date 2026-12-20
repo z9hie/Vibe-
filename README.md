@@ -16,6 +16,7 @@
     <img src="https://img.shields.io/badge/arch-x64-555555?style=flat-square" alt="Архитектура x64">
     <img src="https://img.shields.io/badge/Electron-33-47848F?style=flat-square" alt="Electron 33">
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square" alt="React 19">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-C7F36B?style=flat-square" alt="Лицензия MIT"></a>
   </p>
 </div>
 
@@ -93,6 +94,16 @@ npm run electron:dev
 ## Обратная связь
 
 Нашли проблему? **[Создайте issue](https://github.com/z9hie/Vibe-/issues/new)**: укажите версию приложения, версию Windows, шаги воспроизведения и текст ошибки. Не публикуйте токены, пароли и другие личные данные.
+
+## Лицензия
+
+VibePlayer — open-source проект под [лицензией MIT](LICENSE). Copyright © 2026 z9hie.
+
+Собственный код приложения и сайта можно использовать, изменять и распространять, в том числе в коммерческих и закрытых продуктах, при сохранении уведомления об авторских правах и текста лицензии MIT. Программное обеспечение предоставляется без гарантий.
+
+Зависимости и сторонние компоненты, включая Electron, React и распространяемый `yt-dlp.exe`, сохраняют собственные лицензии и уведомления; лицензия MIT проекта их не заменяет и не перелицензирует.
+
+Официальный репозиторий: [z9hie/Vibe-](https://github.com/z9hie/Vibe-). Официальный сайт: [vibecodrs.tech](https://vibecodrs.tech).
 
 ---
 
