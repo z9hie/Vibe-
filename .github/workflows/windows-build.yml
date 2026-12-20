@@ -1,0 +1,86 @@
+name: Windows build (unsigned)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'z9hie/Vibe-' && github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+
+      - name: Verify pinned yt-dlp binary
+        shell: pwsh
+        run: |
+          $expected = '4ECF269CF8D492DF9A1E5C8B52658A2B531BB18CB7739045229707FA3D8C76B6'
+          $actual = (Get-FileHash 'public/yt-dlp.exe' -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw 'yt-dlp binary differs from the reviewed version. Review the upstream update before changing the hash.' }
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test player
+        run: npm test
+
+      - name: Test website
+        working-directory: website
+        run: npm test
+
+      - name: Build Windows installer and portable without publishing
+        run: npm run electron:build -- --publish never
+
+      - name: Record build provenance and checksums
+        shell: pwsh
+        run: |
+          $version = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+          $files = @("release/VibePlayer Setup $version.exe", "release/VibePlayer $version.exe")
+          $lines = foreach ($file in $files) {
+            if (-not (Test-Path $file)) { throw "Missing expected output: $file" }
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $lines | Set-Content 'release/SHA256SUMS.txt' -Encoding utf8
+          @{
+            repository = $env:GITHUB_REPOSITORY
+            commit = $env:GITHUB_SHA
+            run = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            version = $version
+            signing = 'UNSIGNED - not a signed release'
+          } | ConvertTo-Json | Set-Content 'release/build-info.json' -Encoding utf8
+          Copy-Item LICENSE release/LICENSE
+
+      - name: Upload unsigned distribution files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vibeplayer-windows-unsigned
+          path: |
+            release/VibePlayer*.exe
+            release/SHA256SUMS.txt
+            release/build-info.json
+            release/LICENSE
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload unpacked application for signing integration review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vibeplayer-windows-unpacked-unsigned
+          path: release/win-unpacked/
+          if-no-files-found: error
+          retention-days: 7

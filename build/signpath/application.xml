@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Draft for review in SignPath; do not re-sign upstream binaries. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" />
+  </parameters>
+  <zip-file>
+    <pe-file path="VibePlayer.exe" product-name="VibePlayer" product-version="${version}.0">
+      <authenticode-sign description="VibePlayer" description-url="https://vibecodrs.tech" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

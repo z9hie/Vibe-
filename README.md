@@ -95,6 +95,10 @@ npm run electron:dev
 
 Нашли проблему? **[Создайте issue](https://github.com/z9hie/Vibe-/issues/new)**: укажите версию приложения, версию Windows, шаги воспроизведения и текст ошибки. Не публикуйте токены, пароли и другие личные данные.
 
+## Code signing policy
+
+Текущие Windows-сборки **не подписаны**. Подготовлена сборка на GitHub Actions для последующей интеграции с SignPath; одобрение SignPath Foundation и производственная подпись пока не получены. [Политика подписи и план подключения](docs/CODE_SIGNING.md) · [Данные и конфиденциальность](docs/PRIVACY.md).
+
 ## Лицензия
 
 VibePlayer — open-source проект под [лицензией MIT](LICENSE). Copyright © 2026 z9hie.
