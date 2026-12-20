@@ -28,7 +28,7 @@ function findInstaller(assets) {
 
 function findPortable(assets) {
   return assets.find(({ name }) => /portable.*\.exe$/i.test(name)) ||
-    assets.find(({ name }) => /^VibePlayer[\s_-]+\d[^/]*\.exe$/i.test(name));
+    assets.find(({ name }) => /^VibePlayer[\s._-]+\d[^/]*\.exe$/i.test(name));
 }
 
 async function loadRelease() {

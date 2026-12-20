@@ -47,7 +47,7 @@ Current workflow artifacts deliberately retain `unsigned` in their names. They a
 ## Verify signatures locally
 
 ```powershell
-Get-AuthenticodeSignature '.\release\VibePlayer Setup 0.1.1.exe' |
+Get-AuthenticodeSignature '.\release\VibePlayer Setup 0.1.2.exe' |
   Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
