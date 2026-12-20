@@ -3,7 +3,10 @@ import { vi } from 'vitest';
 
 Object.defineProperty(window.HTMLMediaElement.prototype, 'play', {
   configurable: true,
-  value: vi.fn().mockResolvedValue(undefined),
+  value: vi.fn(function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event('playing'));
+    return Promise.resolve();
+  }),
 });
 Object.defineProperty(window.HTMLMediaElement.prototype, 'pause', {
   configurable: true,

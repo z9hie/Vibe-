@@ -35,7 +35,7 @@ img { display: block; }
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.14'/%3E%3C/svg%3E");
 }
 
-.electron-stage { height: 100vh; padding: 8px 10px 10px; }
+.electron-stage { height: 100vh; padding: 8px 10px 10px; background: transparent; }
 .app-stage { display: flex; align-items: flex-start; justify-content: center; }
 
 .island {
@@ -44,7 +44,7 @@ img { display: block; }
   color: #f7f7f8;
   background: linear-gradient(145deg, rgba(25, 25, 29, .985), rgba(7, 7, 9, .99));
   border: 1px solid rgba(255, 255, 255, .095);
-  box-shadow: 0 22px 70px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .055);
+  box-shadow: none;
   isolation: isolate;
 }
 
@@ -57,8 +57,24 @@ img { display: block; }
   align-items: center;
   gap: 11px;
   cursor: pointer;
-  backdrop-filter: blur(24px);
 }
+
+.island-drag-handle {
+  width: 12px;
+  height: 30px;
+  margin-left: -4px;
+  display: grid;
+  flex: 0 0 12px;
+  place-items: center;
+  color: #55555e;
+  cursor: grab;
+  -webkit-app-region: no-drag;
+  touch-action: none;
+  transition: color .16s ease;
+}
+.island-drag-handle:hover { color: #a6a6af; }
+.island-drag-handle:active { color: var(--accent); cursor: grabbing; }
+.browser-stage .island-drag-handle { display: none; }
 
 .collapsed:hover { border-color: rgba(255, 255, 255, .16); }
 .cover { position: relative; overflow: hidden; flex-shrink: 0; background: #242429; }
@@ -92,7 +108,7 @@ img { display: block; }
 
 .expanded {
   width: 444px;
-  height: 692px;
+  height: 622px;
   max-height: calc(100vh - 20px);
   padding: 14px 16px 0;
   border-radius: 30px;
@@ -101,8 +117,10 @@ img { display: block; }
   overflow: hidden;
 }
 
-.player-header { height: 42px; display: flex; align-items: center; flex-shrink: 0; margin-bottom: 7px; }
+.player-header { height: 36px; display: flex; align-items: center; flex-shrink: 0; margin-bottom: 5px; }
 .drag-region { -webkit-app-region: drag; }
+.player-header.drag-region { cursor: grab; }
+.player-header.drag-region:active { cursor: grabbing; }
 .no-drag, .drag-region button, .drag-region input { -webkit-app-region: no-drag; }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 850; letter-spacing: .13em; }
 .brand > span:last-child { display: flex; align-items: baseline; gap: 5px; }
@@ -118,13 +136,13 @@ img { display: block; }
 .header-actions button:hover, .library-title-row > button:hover { background: #242429; color: #fff; }
 
 .now-playing { display: flex; gap: 14px; position: relative; padding: 5px 0 14px; flex-shrink: 0; }
-.hero-cover { width: 105px; height: 105px; border-radius: 23px; box-shadow: 0 12px 28px rgba(0, 0, 0, .3); }
+.hero-cover { width: 84px; height: 84px; border-radius: 20px; }
 .now-copy { min-width: 0; padding-top: 4px; flex: 1; }
 .eyebrow { display: block; font-size: 8px; font-weight: 750; letter-spacing: .17em; color: #6f6f78; margin-bottom: 5px; }
 .now-copy h1 { font-size: 21px; line-height: 25px; letter-spacing: -.035em; margin: 0 25px 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .now-copy p { font-size: 12px; color: #b4b4bc; margin: 0 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .now-copy > small { display: block; font-size: 10px; color: #66666f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.now-badges { display: flex; align-items: center; gap: 7px; margin-top: 12px; }
+.now-badges { display: flex; align-items: center; gap: 7px; margin-top: 7px; }
 .now-badges > span { border: 1px solid color-mix(in srgb, var(--accent) 24%, #34343a); color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); padding: 3px 7px; border-radius: 6px; font-size: 8px; text-transform: uppercase; letter-spacing: .06em; }
 .now-badges button { display: flex; align-items: center; gap: 3px; background: none; color: #6e6e77; font-size: 9px; padding: 3px 0; }
 .now-badges button:hover { color: #d7d7dc; }
@@ -148,8 +166,13 @@ input[type="range"]::-moz-range-thumb { width: 9px; height: 9px; border-radius: 
 .transport-row .play-main:hover { background: var(--accent); transform: scale(1.04); }
 .volume-control { position: absolute; right: -2px; display: flex; align-items: center; gap: 4px; }
 .volume-control button { background: none; color: #777780; width: 23px; display: grid; place-items: center; padding: 0; }
-.volume-control input { width: 48px; height: 2px; }
-.volume-control input::-webkit-slider-thumb { width: 7px; height: 7px; }
+.volume-control input {
+  width: 48px;
+  height: 4px;
+  background: linear-gradient(to right, var(--accent) var(--range-progress), #34343a var(--range-progress));
+}
+.volume-control input::-webkit-slider-thumb { width: 8px; height: 8px; }
+.volume-control input::-moz-range-thumb { width: 8px; height: 8px; }
 
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 4px; background: #131316; border: 1px solid #202024; border-radius: 13px; margin: 11px 0 10px; flex-shrink: 0; }
 .tabs button { height: 31px; border-radius: 9px; background: transparent; color: #6f6f78; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 9px; }
@@ -218,9 +241,9 @@ input[type="range"]::-moz-range-thumb { width: 9px; height: 9px; border-radius: 
 .preview-hint { position: fixed; bottom: 27px; left: 50%; transform: translateX(-50%); color: #666770; font-size: 11px; letter-spacing: .01em; white-space: nowrap; }
 .preview-hint span { margin: 0 8px; color: #3d3e45; }
 
-@media (max-height: 720px) {
+@media (max-height: 560px) {
   .expanded { height: calc(100vh - 16px); }
-  .hero-cover { width: 92px; height: 92px; }
+  .hero-cover { width: 68px; height: 68px; }
   .now-playing { padding-bottom: 10px; }
   .now-badges { margin-top: 7px; }
   .track-row { height: 53px; }
@@ -229,3 +252,4 @@ input[type="range"]::-moz-range-thumb { width: 9px; height: 9px; border-radius: 
 /* Desktop window has a 440px content box; browser preview can be wider. */
 .electron-stage .expanded { width: 440px; max-height: calc(100vh - 18px); }
 .browser-stage .expanded { max-height: calc(100vh - 48px); }
+button:disabled { cursor: default; opacity: .4; }

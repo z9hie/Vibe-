@@ -1,6 +1,6 @@
 {
   "name": "vibe-player",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "VibePlayer — музыкальный плеер в стиле Dynamic Island",
   "author": "Vibe",
@@ -48,8 +48,16 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "!dist/yt-dlp.exe",
+      "!electron/bin/**/*",
       "package.json",
       "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "public/yt-dlp.exe",
+        "to": "yt-dlp.exe"
+      }
     ],
     "win": {
       "target": [

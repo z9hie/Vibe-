@@ -10,52 +10,43 @@ export interface Track {
   license: string;
   tags: string[];
   accent: string;
+  source?: 'demo' | 'youtube';
+  youtubeId?: string;
+  streamExpiresAt?: number;
 }
 
 export type View = 'discover' | 'search' | 'queue' | 'favorites';
 export type RepeatMode = 'off' | 'all' | 'one';
 
-export interface JamendoBridge {
+export interface VibeBridge {
   setExpanded: (value: boolean) => Promise<boolean>;
+  startWindowDrag: () => Promise<boolean>;
+  moveWindowDrag: () => Promise<boolean>;
+  endWindowDrag: () => Promise<void>;
   hide: () => Promise<void>;
   quit: () => Promise<void>;
   openExternal: (url: string) => Promise<void>;
-  requestJamendo: (params: Record<string, string | number>) => Promise<JamendoResponse>;
+  searchTrack: (query: string) => Promise<SearchTrackResult>;
+  searchTracks: (query: string) => Promise<MusicSearchResult[]>;
+  resolveTrack: (videoId: string) => Promise<SearchTrackResult>;
   onExpanded: (callback: (value: boolean) => void) => () => void;
 }
 
-export interface JamendoTrack {
+export interface MusicSearchResult {
   id: string;
-  name: string;
+  title: string;
+  author: string;
   duration: number;
-  artist_name: string;
-  album_name: string;
-  album_image: string;
-  image: string;
-  audio: string;
-  shareurl: string;
-  license_ccurl: string;
-  musicinfo?: {
-    tags?: {
-      genres?: string[];
-      instruments?: string[];
-      vartags?: string[];
-    };
-  };
+  cover: string;
+  streamUrl?: string;
 }
 
-export interface JamendoResponse {
-  headers: {
-    status: string;
-    code: number;
-    error_message: string;
-    results_count: number;
-  };
-  results: JamendoTrack[];
+export interface SearchTrackResult extends MusicSearchResult {
+  streamUrl: string;
 }
 
 declare global {
   interface Window {
-    vibe?: JamendoBridge;
+    vibe?: VibeBridge;
   }
 }

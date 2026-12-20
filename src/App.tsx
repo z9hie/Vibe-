@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AudioLines,
@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Compass,
   ExternalLink,
+  GripVertical,
   Heart,
   ListMusic,
   LoaderCircle,
@@ -24,10 +25,16 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { JAMENDO_CLIENT_ID } from './config';
 import { DEMO_TRACKS } from './demo';
-import { fetchJamendoTracks } from './jamendo';
+import { fetchYouTubeTracks, searchError } from './youtube';
+import { useAudioPlayer } from './useAudioPlayer';
 import type { RepeatMode, Track, View } from './types';
+
+const EMPTY_TRACK: Track = {
+  id: 'empty', title: 'Выбери трек', artist: 'Найди любимую музыку', album: 'YouTube Music',
+  duration: 0, cover: '', audio: '', shareUrl: 'https://music.youtube.com/', license: '',
+  tags: ['music'], accent: '#c7f36b', source: 'youtube',
+};
 
 const GENRES = [
   ['electronic', 'Electronic'],
@@ -37,8 +44,6 @@ const GENRES = [
   ['ambient', 'Ambient'],
   ['jazz', 'Jazz'],
 ] as const;
-
-const isElectron = Boolean(window.vibe);
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -89,27 +94,27 @@ function Visualizer({ playing, accent }: { playing: boolean; accent: string }) {
 }
 
 export default function App() {
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const isElectron = Boolean(window.vibe);
   const requestId = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
   const searchRef = useRef<HTMLInputElement>(null);
+  const dragState = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+  const ignoreIslandClick = useRef(false);
 
   const [expanded, setExpanded] = useState(false);
-  const clientId = JAMENDO_CLIENT_ID;
-  const [tracks, setTracks] = useState<Track[]>(DEMO_TRACKS);
-  const [queue, setQueue] = useState<Track[]>(DEMO_TRACKS);
-  const [current, setCurrent] = useState<Track>(DEMO_TRACKS[0]);
+  const youtubeConfigured = Boolean(window.vibe?.searchTracks);
+  const [tracks, setTracks] = useState<Track[]>(youtubeConfigured ? [] : DEMO_TRACKS);
+  const [queue, setQueue] = useState<Track[]>(youtubeConfigured ? [] : DEMO_TRACKS);
+  const [current, setCurrent] = useState<Track>(youtubeConfigured ? EMPTY_TRACK : DEMO_TRACKS[0]);
   const [favorites, setFavorites] = useState<Track[]>(() => readJson('vibe:favorites', []));
   const [view, setView] = useState<View>('discover');
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(() => {
-    const stored = Number(localStorage.getItem('vibe:volume'));
+    const saved = localStorage.getItem('vibe:volume');
+    const stored = saved === null ? NaN : Number(saved);
     return Number.isFinite(stored) && stored >= 0 && stored <= 1 ? stored : 0.8;
   });
   const [muted, setMuted] = useState(false);
@@ -119,6 +124,7 @@ export default function App() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const isFavorite = favorites.some((track) => track.id === current.id);
+  const hasTrack = current.id !== EMPTY_TRACK.id;
   const activeList = view === 'queue' ? queue : view === 'favorites' ? favorites : tracks;
   const currentIndex = queue.findIndex((track) => track.id === current.id);
 
@@ -128,14 +134,54 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(''), 2400);
   }, []);
 
+  const { audioRef, playing, setPlaying, buffering, currentTime, duration, seek: seekTo, restart } =
+    useAudioPlayer(current, volume, muted, notify);
+
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
   const toggleExpanded = useCallback((value?: boolean) => {
     const next = value ?? !expanded;
     setExpanded(next);
     window.vibe?.setExpanded(next).catch(() => undefined);
   }, [expanded]);
 
-  const loadTracks = useCallback(async () => {
-    if (!clientId.trim()) {
+  const startIslandDrag = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    if (!window.vibe || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragState.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    void window.vibe.startWindowDrag().catch(() => {
+      dragState.current = null;
+    });
+  };
+
+  const moveIslandDrag = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    const state = dragState.current;
+    if (!state || event.pointerId !== state.pointerId) return;
+    if (!state.moved && Math.hypot(event.clientX - state.x, event.clientY - state.y) < 3) return;
+    state.moved = true;
+    void window.vibe?.moveWindowDrag().catch(() => undefined);
+  };
+
+  const finishIslandDrag = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    const state = dragState.current;
+    if (!state || event.pointerId !== state.pointerId) return;
+    dragState.current = null;
+    if (state.moved) {
+      ignoreIslandClick.current = true;
+      window.setTimeout(() => { ignoreIslandClick.current = false; }, 0);
+    }
+    void window.vibe?.endWindowDrag().catch(() => undefined);
+  };
+
+  const loadTracks = useCallback(async (id: number) => {
+    if (!youtubeConfigured) {
       const normalized = query.trim().toLowerCase();
       const demo = DEMO_TRACKS.filter((track) => {
         const matchesQuery = !normalized || `${track.title} ${track.artist} ${track.tags.join(' ')}`.toLowerCase().includes(normalized);
@@ -143,91 +189,56 @@ export default function App() {
         return matchesQuery && matchesTag;
       });
       setTracks(demo);
-      setError(demo.length ? '' : 'В демо ничего не найдено. Подключи Jamendo для поиска по каталогу.');
+      setError(demo.length ? '' : 'В демо ничего не найдено. Запусти приложение через Electron для поиска на YouTube.');
       setLoading(false);
       return;
     }
 
-    const id = ++requestId.current;
     setLoading(true);
     setError('');
 
     try {
-      const result = await fetchJamendoTracks({
-        clientId,
+      const result = await fetchYouTubeTracks({
         query: view === 'search' ? query : '',
-        tag: activeTag,
+        tag: view === 'discover' ? activeTag : '',
       });
       if (id !== requestId.current) return;
       setTracks(result);
       if (!result.length) setError('Ничего не найдено. Попробуй другой запрос.');
     } catch (reason) {
       if (id !== requestId.current) return;
-      setError(reason instanceof Error ? reason.message : 'Не удалось загрузить музыку');
+      setError(searchError(reason));
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [activeTag, clientId, query, view]);
+  }, [activeTag, query, youtubeConfigured, view]);
 
   useEffect(() => {
-    if (view !== 'discover' && view !== 'search') return;
-    const timer = window.setTimeout(loadTracks, query && view === 'search' ? 450 : 0);
-    return () => window.clearTimeout(timer);
-  }, [loadTracks, query, reloadKey, view]);
+    const id = ++requestId.current;
+    if (view !== 'discover' && view !== 'search') {
+      setLoading(false);
+      return;
+    }
+    setLoading(youtubeConfigured);
+    const timer = window.setTimeout(() => void loadTracks(id), query && view === 'search' ? 450 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      requestId.current += 1;
+    };
+  }, [loadTracks, query, reloadKey, view, youtubeConfigured]);
 
   useEffect(() => {
-    localStorage.setItem('vibe:favorites', JSON.stringify(favorites));
+    localStorage.setItem('vibe:favorites', JSON.stringify(favorites.map((track) =>
+      track.source === 'youtube' ? { ...track, audio: '', streamExpiresAt: undefined } : track)));
   }, [favorites]);
 
   useEffect(() => {
     localStorage.setItem('vibe:volume', String(volume));
-    const audio = audioRef.current;
-    if (audio) {
-      audio.volume = volume;
-      audio.muted = muted;
-    }
-  }, [muted, volume]);
+  }, [volume]);
 
   useEffect(() => {
-    localStorage.removeItem('vibe:jamendo-client-id');
     return window.vibe?.onExpanded((value) => setExpanded(value));
   }, []);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.src = current.audio;
-    audio.load();
-    setCurrentTime(0);
-    setDuration(current.duration);
-  }, [current]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playing) {
-      audio.play().catch(() => {
-        setPlaying(false);
-        notify('Нажми Play ещё раз — источник не ответил');
-      });
-    } else {
-      audio.pause();
-    }
-  }, [current, notify, playing]);
-
-  useEffect(() => {
-    if (!('mediaSession' in navigator)) return;
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: current.title,
-        artist: current.artist,
-        album: current.album,
-        artwork: current.cover ? [{ src: current.cover, sizes: '300x300' }] : [],
-      });
-    } catch {
-      // Media Session is optional in some WebView versions.
-    }
-  }, [current]);
 
   const playTrack = useCallback((track: Track, list: Track[]) => {
     setQueue(list);
@@ -259,49 +270,53 @@ export default function App() {
       setCurrent(queue[currentIndex + 1]);
       setPlaying(true);
     } else if (repeat === 'all' || !fromEnded) {
-      setCurrent(queue[0]);
+      if (queue[0].id === current.id) restart();
+      else setCurrent(queue[0]);
       setPlaying(true);
     } else {
       setPlaying(false);
-      setCurrentTime(0);
-      if (audioRef.current) audioRef.current.currentTime = 0;
+      seekTo(0);
     }
-  }, [current.id, currentIndex, queue, repeat, shuffle]);
+  }, [current.id, currentIndex, queue, repeat, restart, seekTo, shuffle, setPlaying]);
 
   const previousTrack = useCallback(() => {
     const audio = audioRef.current;
     if (audio && audio.currentTime > 3) {
-      audio.currentTime = 0;
+      seekTo(0);
       return;
     }
     if (!queue.length) return;
     const index = currentIndex <= 0 ? queue.length - 1 : currentIndex - 1;
-    setCurrent(queue[index]);
+    if (queue[index].id === current.id) restart();
+    else setCurrent(queue[index]);
     setPlaying(true);
-  }, [currentIndex, queue]);
+  }, [audioRef, current.id, currentIndex, queue, restart, seekTo, setPlaying]);
 
   const handleEnded = useCallback(() => {
-    if (repeat === 'one' && audioRef.current) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(() => setPlaying(false));
-      return;
-    }
-    nextTrack(true);
-  }, [nextTrack, repeat]);
+    if (repeat === 'one') restart();
+    else nextTrack(true);
+  }, [nextTrack, repeat, restart]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    audio?.addEventListener('ended', handleEnded);
+    return () => audio?.removeEventListener('ended', handleEnded);
+  }, [audioRef, handleEnded]);
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     const handlers: Array<[MediaSessionAction, () => void]> = [
-      ['play', () => setPlaying(true)],
-      ['pause', () => setPlaying(false)],
       ['previoustrack', previousTrack],
       ['nexttrack', () => nextTrack(false)],
     ];
-    try {
-      handlers.forEach(([action, handler]) => navigator.mediaSession.setActionHandler(action, handler));
-    } catch {
-      // Unsupported actions can safely be ignored.
+    for (const [action, handler] of handlers) {
+      try { navigator.mediaSession.setActionHandler(action, handler); } catch {}
     }
+    return () => {
+      for (const [action] of handlers) {
+        try { navigator.mediaSession.setActionHandler(action, null); } catch {}
+      }
+    };
   }, [nextTrack, previousTrack]);
 
   useEffect(() => {
@@ -345,11 +360,7 @@ export default function App() {
   };
 
   const seek = (value: number) => {
-    const audio = audioRef.current;
-    if (!audio || !duration) return;
-    const nextTime = (value / 1000) * duration;
-    audio.currentTime = nextTime;
-    setCurrentTime(nextTime);
+    seekTo((value / 1000) * duration);
   };
 
   const openExternal = (url: string) => {
@@ -412,7 +423,7 @@ export default function App() {
           </button>
           <span className="track-meta">
             {track.tags[0] && <em>{track.tags[0]}</em>}
-            <small>{formatTime(track.duration)}</small>
+            <small>{active && duration ? formatTime(duration) : track.duration ? formatTime(track.duration) : '—'}</small>
           </span>
           <div className="track-actions">
             <button
@@ -432,22 +443,10 @@ export default function App() {
         </motion.article>
       );
     });
-  }, [activeList, current.id, error, favorites, loading, playTrack, playing, view]);
+  }, [activeList, current.id, duration, error, favorites, loading, playTrack, playing, view]);
 
   return (
     <main className={`app-stage ${isElectron ? 'electron-stage' : 'browser-stage'}`}>
-      <audio
-        ref={audioRef}
-        preload="none"
-        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || current.duration)}
-        onEnded={handleEnded}
-        onError={() => {
-          if (playing) notify('Поток недоступен — выбери другой трек');
-          setPlaying(false);
-        }}
-      />
-
       <AnimatePresence mode="wait" initial={false}>
         {!expanded ? (
           <motion.section
@@ -458,10 +457,25 @@ export default function App() {
             exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
             transition={{ type: 'spring', stiffness: 480, damping: 34 }}
             onContextMenu={(event) => { event.preventDefault(); toggleExpanded(true); }}
-            onClick={() => toggleExpanded(true)}
+            onClick={() => {
+              if (ignoreIslandClick.current) return;
+              toggleExpanded(true);
+            }}
             title="ПКМ — открыть VibePlayer"
             style={{ '--accent': current.accent } as CSSProperties}
           >
+            <span
+              className="island-drag-handle no-drag"
+              role="img"
+              aria-label="Переместить островок"
+              title="Перетащить островок"
+              onPointerDown={startIslandDrag}
+              onPointerMove={moveIslandDrag}
+              onPointerUp={finishIslandDrag}
+              onPointerCancel={finishIslandDrag}
+            >
+              <GripVertical size={15} />
+            </span>
             <Cover track={current} className="island-cover" />
             <div className="island-copy">
               <strong>{current.title}</strong>
@@ -470,10 +484,11 @@ export default function App() {
             <Visualizer playing={playing} accent={current.accent} />
             <button
               className="island-play"
+              disabled={!hasTrack}
               onClick={(event) => { event.stopPropagation(); togglePlay(); }}
               aria-label={playing ? 'Пауза' : 'Играть'}
             >
-              {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+              {buffering ? <LoaderCircle className="spin" size={17} /> : playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
             </button>
           </motion.section>
         ) : (
@@ -492,8 +507,8 @@ export default function App() {
                 <span>VIBE<small>PLAYER</small></span>
               </div>
               <div className="header-status">
-                <i className={clientId ? 'online' : ''} />
-                {clientId ? 'Jamendo' : 'Demo'}
+                <i className={youtubeConfigured ? 'online' : ''} />
+                {youtubeConfigured ? 'YouTube Music' : 'Demo'}
               </div>
               <div className="header-actions no-drag">
                 <button onClick={() => toggleExpanded(false)} aria-label="Свернуть" title="Свернуть (Esc)">
@@ -505,19 +520,20 @@ export default function App() {
             <section className="now-playing">
               <Cover track={current} className="hero-cover" />
               <div className="now-copy">
-                <span className="eyebrow">{playing ? 'СЕЙЧАС ИГРАЕТ' : 'ТВОЙ VIBE'}</span>
+                <span className="eyebrow">{buffering ? 'ЗАГРУЖАЕМ АУДИО…' : playing ? 'СЕЙЧАС ИГРАЕТ' : 'ТВОЙ VIBE'}</span>
                 <h1>{current.title}</h1>
                 <p>{current.artist}</p>
                 <small>{current.album}</small>
                 <div className="now-badges">
                   <span>{current.tags[0] || 'music'}</span>
                   <button onClick={() => openExternal(current.shareUrl)} title="Открыть источник">
-                    <ExternalLink size={12} /> {current.id.startsWith('demo') ? 'Demo' : 'Jamendo'}
+                    <ExternalLink size={12} /> {current.source === 'youtube' ? 'YouTube' : 'Demo'}
                   </button>
                 </div>
               </div>
               <button
                 className={`favorite-main ${isFavorite ? 'liked' : ''}`}
+                disabled={!hasTrack}
                 onClick={() => toggleFavorite(current)}
                 aria-label="В избранное"
               >
@@ -533,6 +549,7 @@ export default function App() {
                   type="range"
                   min="0"
                   max="1000"
+                  disabled={!duration}
                   value={currentProgress}
                   onChange={(event) => seek(Number(event.target.value))}
                   style={{ '--range-progress': `${currentProgress / 10}%` } as CSSProperties}
@@ -544,8 +561,8 @@ export default function App() {
                   <Shuffle size={17} />
                 </button>
                 <button onClick={previousTrack} title="Предыдущий"><SkipBack size={21} fill="currentColor" /></button>
-                <button className="play-main" onClick={togglePlay} title={playing ? 'Пауза' : 'Играть'}>
-                  {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
+                <button className="play-main" disabled={!hasTrack} onClick={togglePlay} aria-label={playing ? 'Пауза' : 'Играть'} title={playing ? 'Пауза' : 'Играть'}>
+                  {buffering ? <LoaderCircle className="spin" size={24} /> : playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
                 </button>
                 <button onClick={() => nextTrack(false)} title="Следующий"><SkipForward size={21} fill="currentColor" /></button>
                 <button
@@ -566,6 +583,7 @@ export default function App() {
                     max="1"
                     step="0.01"
                     value={muted ? 0 : volume}
+                    style={{ '--range-progress': `${(muted ? 0 : volume) * 100}%` } as CSSProperties}
                     onChange={(event) => { setMuted(false); setVolume(Number(event.target.value)); }}
                   />
                 </div>
@@ -591,13 +609,15 @@ export default function App() {
               {(view === 'discover' || view === 'search') && (
                 <div className="library-tools">
                   <div className="section-heading">
-                    <div><span className="eyebrow">{clientId ? 'JAMENDO CATALOG' : 'DEMO CATALOG'}</span><h2>{heading}</h2></div>
-                    <span className="catalog-status">{clientId ? 'Полный каталог' : 'Демо-каталог'}</span>
+                    <div><span className="eyebrow">{youtubeConfigured ? 'YOUTUBE MUSIC' : 'DEMO CATALOG'}</span><h2>{heading}</h2></div>
+                    <span className="catalog-status">{youtubeConfigured ? 'Только песни' : 'Демо-каталог'}</span>
                   </div>
                   {view === 'search' && (
                     <label className="search-box">
-                      <Search size={17} />
+                      {loading ? <LoaderCircle className="spin" size={17} /> : <Search size={17} />}
                       <input
+                        aria-label="Поиск музыки"
+                        maxLength={300}
                         ref={searchRef}
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
@@ -607,12 +627,12 @@ export default function App() {
                       {query && <button onClick={() => setQuery('')} aria-label="Очистить"><X size={15} /></button>}
                     </label>
                   )}
-                  <div className="genre-list">
+                  {view === 'discover' && <div className="genre-list">
                     <button className={!activeTag ? 'selected' : ''} onClick={() => setActiveTag('')}>Для тебя</button>
                     {GENRES.map(([id, label]) => (
                       <button key={id} className={activeTag === id ? 'selected' : ''} onClick={() => setActiveTag(activeTag === id ? '' : id)}>{label}</button>
                     ))}
-                  </div>
+                  </div>}
                 </div>
               )}
 
@@ -623,18 +643,18 @@ export default function App() {
                 </div>
               )}
 
-              {!clientId && view === 'discover' && (
+              {!youtubeConfigured && view === 'discover' && (
                 <div className="demo-banner">
                   <span><AudioLines size={17} /></span>
-                  <span><strong>Демо-режим</strong><small>Сейчас доступны три демонстрационных трека</small></span>
+                  <span><strong>Поиск YouTube недоступен</strong><small>Запусти VibePlayer как приложение, чтобы искать музыку на YouTube</small></span>
                 </div>
               )}
 
-              <div className="track-list">{listContent}</div>
+              <div className="track-list" aria-busy={loading}>{listContent}</div>
             </section>
 
             <footer className="player-footer">
-              <span><i className={playing ? 'pulse' : ''} /> {playing ? 'Воспроизведение' : 'Пауза'}</span>
+              <span><i className={playing ? 'pulse' : ''} /> {buffering ? 'Загрузка аудио…' : playing ? 'Воспроизведение' : 'Пауза'}</span>
               <span><kbd>Space</kbd> play <kbd>Ctrl</kbd> + <kbd>←</kbd><kbd>→</kbd></span>
             </footer>
 

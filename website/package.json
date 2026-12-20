@@ -1,0 +1,11 @@
+{
+  "name": "vibeplayer-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test worker.test.js",
+    "dev": "npm run build && npx --yes wrangler@4 dev",
+    "deploy": "npm run build && npx --yes wrangler@4 deploy"
+  }
+}
